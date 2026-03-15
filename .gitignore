@@ -1,0 +1,15 @@
+*.pt
+*.weights
+*.pth
+vrpdr-env/
+__pycache__/
+*.pyc
+.cache/
+static/
+debug/
+runs/
+*.avi
+*.mp4
+*.jpg
+*.gif
+*.tmp

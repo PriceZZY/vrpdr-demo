@@ -1,74 +1,84 @@
-# Deep Learning Applied To Vehicle Registration Plate Detection and Recognition
+# VRPDR - Vehicle Registration Plate Detection & Recognition
 
-[![Python 3.6](https://img.shields.io/badge/python-3.6-blue.svg)](https://www.python.org/downloads/release/python-360/)
+Real-time license plate detection and OCR recognition with GPU acceleration.
 
-# What's this repo about?
+## Tech Stack
 
-This is a simple approach for handling the problem of vehicle license plate recognition. It is not an end-to-end system, instead, two different deep learning algorithms were stacked together to complete this task. First, license plates regions were extracted by using the [*YOLO*](https://github.com/AlexeyAB/darknet) object detection algorithm, then the region proposals were submitted to an `Attention Based Optical Character Recognition`, [*Attention-OCR*](https://github.com/wptoux/attention-ocr), to finally recognize the characters.
+- **Detection**: YOLOv8 with a license-plate-specific model (GPU accelerated)
+- **OCR**: PARSeq (SOTA scene text recognition)
+- **Frontend**: Flask web app with chat-style interface
+- **Multi-frame voting**: Filters OCR noise by keeping only plates seen 3+ times
 
-![](docs/example.gif)
+## Performance
 
-# Running
+- YOLO inference: ~4.3ms/frame on RTX 4080
+- Supports image and video input
+- Real-time progress bar for video processing
 
-Make sure you have all the dependencies installed:
+## Setup
+```bash
+# Create virtual environment
+python3 -m venv vrpdr-env
+source vrpdr-env/bin/activate
 
-````
-pip install -r requirements.txt
-````
+# Install dependencies
+pip install torch torchvision --index-url https://download.pytorch.org/whl/cu121
+pip install ultralytics easyocr flask opencv-python pillow
+pip install pytorch_lightning timm nltk
 
-Both *YOLO* and *Attention-OCR* were trained on the Brazilian [SSIG-ALPR](http://smartsenselab.dcc.ufmg.br/en/dataset/banco-de-dados-sense-alpr/) dataset:
+# Download license plate detection model
+python3 -c "
+import requests
+url = 'https://github.com/Muhammad-Zeerak-Khan/Automatic-License-Plate-Recognition-using-YOLOv8/raw/main/license_plate_detector.pt'
+r = requests.get(url, headers={'User-Agent': 'Mozilla/5.0'}, allow_redirects=True)
+with open('license_plate_detector.pt', 'wb') as f:
+    f.write(r.content)
+print('Downloaded')
+"
 
-* Images were resized to 1056x576 during training, so YOLO will perform best if applied to this shape.
-* Cropped bounding box images (i.e. license plates) were resized to 160x60 to train the Attention-OCR.
+# PARSeq OCR model downloads automatically on first run
+```
 
-[Download](https://drive.google.com/drive/folders/1Ug2UpsQ7tfcDVIW6P3UQ3uUfUnNmNLy-?usp=sharing) the pretrained models as well as the configuration files and put them in the `config` directory. 
+## Usage
 
-Run the application service:
-````
-python app.py
-````
+### Web Interface
+```bash
+python web_app.py
+# Open http://localhost:8080
+```
 
-The application service will be listening to requests on http://localhost:5000/
+### Command Line - Video
+```bash
+python parseq_demo.py input_video.mp4 output_video.mp4
+```
 
-Send an Http POST request with a form-data body with an attribute `file` containing the image, like this `curl` example:
+## How It Works
 
-````
-curl --location --request POST 'localhost:5000/' \
---form 'file=@/path/to/the/image/file/image_file.png'
-````
+1. **YOLOv8** detects license plate regions in each frame
+2. **PARSeq** reads the text on each detected plate
+3. For video: **multi-frame voting** keeps only plates seen 3+ times to filter noise
+4. Results are displayed with bounding boxes and recognized text
 
-# Output
+## Files
 
-The API will output all the detections with the corresponding bounding boxes and its confidence scores as well as the OCR prediction for each bounding box. Also, we draw all these information on the input image and also outputs it as a base64 image.
+| File | Description |
+|------|-------------|
+| `web_app.py` | Main application - web frontend + backend |
+| `parseq_demo.py` | Command line video processing with PARSeq |
+| `video_demo.py` | Command line video processing with EasyOCR |
+| `fast_demo.py` | Video processing with fast-alpr |
+| `process_gif.py` | GIF frame-by-frame processing |
+| `src/` | Original project code (YOLOv3 + Attention-OCR) |
 
-`json object` response will look like the following:
+## Known Limitations
 
-````
-{
-  "detections": [
-    {
-      "bb_confidence": 0.973590612411499,
-      "bounding_box": [
-        1509,
-        877,
-        82,
-        39
-      ],
-      "ocr_pred": "ABC1234-"
-    },
-    {
-      "bb_confidence": 0.9556514024734497,
-      "bounding_box": [
-        161,
-        866,
-        100,
-        40
-      ],
-      "ocr_pred": "ABC1234-"
-    }
-  ],
-  "output_image": "/9j/4AAQS..."
-}
-````
+- OCR accuracy depends heavily on video resolution and plate visibility
+- Model trained primarily on common plate formats; rare formats may not be detected
+- PARSeq is a general scene text recognizer, not plate-specific
 
-*Note: If `DEBUG` flag is set to `True` in the `app.py`, images will be produced in the `debug` directory to make debugging a bit easier.*
+## Acknowledgments
+
+- Original project: [andreybicalho/vrpdr](https://github.com/andreybicalho/vrpdr)
+- License plate detection model: [Muhammad-Zeerak-Khan](https://github.com/Muhammad-Zeerak-Khan/Automatic-License-Plate-Recognition-using-YOLOv8)
+- PARSeq OCR: [baudm/parseq](https://github.com/baudm/parseq)
+- YOLOv8: [Ultralytics](https://github.com/ultralytics/ultralytics)
